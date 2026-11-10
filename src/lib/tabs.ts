@@ -1,4 +1,5 @@
 import type { Bookmark } from './types'
+import { openInContainer } from './containers'
 import { findOpenTab, switchToTab, type OpenTabIndex } from './openTabs'
 
 /** Open a URL in a new tab next to this one, the way Ctrl+click on a link does. */
@@ -27,7 +28,9 @@ export async function openHere(url: string, openTabs: OpenTabIndex | null): Prom
       // the tab closed in the meantime: fall through and open it here
     }
   }
-  window.location.href = url
+  // Navigate the browser tab when the board is embedded by a new-tab extension.
+  if (window.top) window.top.location.href = url
+  else window.location.href = url
 }
 
 /**
@@ -38,7 +41,10 @@ export async function openAllInTabs(bookmarks: Bookmark[], groupTitle?: string):
   if (bookmarks.length === 0) return
 
   if (!chrome.tabs?.create) {
-    for (const bm of bookmarks) window.open(bm.url, '_blank', 'noopener')
+    for (const bm of bookmarks) {
+      if (bm.containerId) await openInContainer(bm.url, bm.containerId, false)
+      else window.open(bm.url, '_blank', 'noopener')
+    }
     return
   }
   const created: chrome.tabs.Tab[] = []

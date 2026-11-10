@@ -20,7 +20,7 @@ export const IS_EXTENSION =
   typeof chrome !== 'undefined' &&
   !!(chrome as { bookmarks?: unknown }).bookmarks
 
-type Node = chrome.bookmarks.BookmarkTreeNode & { folderType?: string; syncing?: boolean }
+type Node = chrome.bookmarks.BookmarkTreeNode & { folderType?: string; syncing?: boolean; openInNewTab?: boolean; containerId?: string; faviconUrl?: string }
 
 function isFolder(n: Node): boolean {
   return !n.url
@@ -182,6 +182,9 @@ export async function readTree(): Promise<StackableTree> {
             title: b.title || b.url || 'Untitled',
             url: b.url!,
             parentStackId: stackNode.id,
+            openInNewTab: (b as Node).openInNewTab === true,
+            containerId: (b as Node).containerId,
+            faviconUrl: (b as Node).faviconUrl,
             dateAdded: b.dateAdded,
             batch: batch[i],
           }))
@@ -265,9 +268,11 @@ export async function createBookmark(
   stackId: string,
   title: string,
   url: string,
+  faviconUrl = '',
 ): Promise<string> {
   if (!IS_EXTENSION) return 'demo-noop'
-  const node = await chrome.bookmarks.create({ parentId: stackId, title, url })
+  const details = { parentId: stackId, title, url, faviconUrl }
+  const node = await chrome.bookmarks.create(details)
   return node.id
 }
 
@@ -275,9 +280,13 @@ export async function updateBookmark(
   id: string,
   title: string,
   url: string,
+  openInNewTab = false,
+  containerId = '',
+  faviconUrl = '',
 ): Promise<void> {
   if (!IS_EXTENSION) return
-  await chrome.bookmarks.update(id, { title, url })
+  const changes = { title, url, openInNewTab, containerId, faviconUrl }
+  await chrome.bookmarks.update(id, changes)
 }
 
 export async function deleteBookmark(id: string): Promise<void> {
@@ -303,6 +312,9 @@ export interface NodeSnapshot {
   index: number
   title: string
   url?: string
+  openInNewTab?: boolean
+  containerId?: string
+  faviconUrl?: string
   children?: NodeSnapshot[]
 }
 
@@ -312,6 +324,9 @@ function toSnapshot(n: Node): NodeSnapshot {
     index: n.index ?? 0,
     title: n.title,
     url: n.url,
+    openInNewTab: n.openInNewTab,
+    containerId: n.containerId,
+    faviconUrl: n.faviconUrl,
     children: n.url
       ? undefined
       : (n.children ?? [])
@@ -334,6 +349,7 @@ async function createFromSnapshot(
   index?: number,
 ): Promise<string> {
   const node = await chrome.bookmarks.create({ parentId, index, title: s.title, url: s.url })
+  if ((s.openInNewTab || s.containerId || s.faviconUrl) && s.url) await updateBookmark(node.id, s.title, s.url, !!s.openInNewTab, s.containerId, s.faviconUrl)
   for (const child of s.children ?? []) {
     await createFromSnapshot(child, node.id)
   }
@@ -360,7 +376,7 @@ export async function exportBackup(): Promise<BookmarkBackup> {
       name: s.name,
       stacks: s.stacks.map((st) => ({
         name: st.title,
-        bookmarks: st.bookmarks.map((b) => ({ title: b.title, url: b.url })),
+        bookmarks: st.bookmarks.map((b) => ({ title: b.title, url: b.url, ...(b.openInNewTab ? { openInNewTab: true } : {}), ...(b.containerId ? { containerId: b.containerId } : {}), ...(b.faviconUrl ? { faviconUrl: b.faviconUrl } : {}) })),
       })),
     })),
   }
@@ -383,11 +399,12 @@ export async function importBackup(backup: BookmarkBackup): Promise<void> {
         title: stack.name,
       })
       for (const bm of stack.bookmarks) {
-        await chrome.bookmarks.create({
+        const created = await chrome.bookmarks.create({
           parentId: stackNode.id,
           title: bm.title,
           url: bm.url,
         })
+        if (bm.openInNewTab || bm.containerId || bm.faviconUrl) await updateBookmark(created.id, bm.title, bm.url, !!bm.openInNewTab, bm.containerId, bm.faviconUrl)
       }
     }
   }

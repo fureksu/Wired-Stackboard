@@ -14,7 +14,7 @@ export function BookmarkGhost({ bookmark }: { bookmark: Bookmark }) {
       data-lifted
       className="flex h-full w-full items-center gap-2 rounded-lg border border-accent-line bg-card px-2.5 text-sm text-fg"
     >
-      <BookmarkIcon emoji={emoji} title={shown} url={bookmark.url} />
+      <BookmarkIcon emoji={emoji} title={shown} url={bookmark.url} customUrl={bookmark.faviconUrl} />
       <span className="truncate">{shown}</span>
     </div>
   )
@@ -33,7 +33,7 @@ export function StackGhost({ stack }: { stack: Stack }) {
           const { emoji, text } = parseBookmarkTitle(b.title)
           return (
             <span key={b.id} className="rounded-[5px] bg-card ring-2 ring-card">
-              <BookmarkIcon emoji={emoji} title={displayTitle(text, b.url)} url={b.url} />
+              <BookmarkIcon emoji={emoji} title={displayTitle(text, b.url)} url={b.url} customUrl={b.faviconUrl} />
             </span>
           )
         })}

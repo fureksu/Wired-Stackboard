@@ -8,17 +8,18 @@ interface Props {
   title: string
   url: string
   size?: number
+  customUrl?: string
 }
 
-export function BookmarkIcon({ emoji, title, url, size = 16 }: Props) {
-  if (emoji) {
+export function BookmarkIcon({ emoji, title, url, customUrl, size = 16 }: Props) {
+  if (emoji && !customUrl) {
     return (
       <span className="flex shrink-0 items-center justify-center leading-none" style={{ width: size, height: size, fontSize: size * 0.8 }}>
         {emoji}
       </span>
     )
   }
-  const src = faviconUrl(url, size > 16 ? 64 : 32)
+  const src = customUrl || faviconUrl(url, size > 16 ? 64 : 32)
   // Keyed by src so an edited URL starts a fresh check.
   return <Favicon key={src} src={src} title={title} url={url} size={size} />
 }

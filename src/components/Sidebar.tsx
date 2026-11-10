@@ -19,6 +19,7 @@ import type { Space } from '../lib/types'
 import { useStackableStore } from '../store/useStackableStore'
 import { glow } from '../lib/motion'
 import { topHit } from '../lib/search'
+import { openInContainer } from '../lib/containers'
 import { openHere, openInNewTab } from '../lib/tabs'
 import { spaceIndexForKey, typingInField } from '../lib/shortcuts'
 import { useDisplayMode } from '../store/useDisplayMode'
@@ -246,7 +247,11 @@ export function Sidebar() {
     const hit = topHit(tree, search)
     if (!hit) return
     e.preventDefault()
-    if (e.ctrlKey || e.metaKey) void openInNewTab(hit.url, e.shiftKey)
+    if (hit.containerId && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      void openInContainer(hit.url, hit.containerId).catch((err) => useStackableStore.getState().reportError('open in the selected container', err))
+      return
+    }
+    if (hit.openInNewTab || e.ctrlKey || e.metaKey) void openInNewTab(hit.url, hit.openInNewTab || e.shiftKey)
     else void openHere(hit.url, useStackableStore.getState().openTabs)
   }
 

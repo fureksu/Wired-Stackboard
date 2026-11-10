@@ -19,7 +19,7 @@ type ModalState =
   | { kind: 'stack-edit'; id: string; title: string }
   | { kind: 'stack-move'; id: string; title: string; currentSpaceId: string }
   | { kind: 'bookmark-add'; stackId: string }
-  | { kind: 'bookmark-edit'; id: string; title: string; url: string; stackId: string }
+  | { kind: 'bookmark-edit'; id: string; title: string; url: string; stackId: string; openInNewTab?: boolean; containerId?: string; faviconUrl?: string }
   | { kind: 'confirm-delete'; targetKind: 'space' | 'stack' | 'bookmark'; id: string; name: string; childCount: number }
   | { kind: 'settings' }
   | { kind: 'import' }

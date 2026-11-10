@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "Wired Container Companion",
+  "version": "1.0.0",
+  "description": "Opens Wired bookmarks in selected Firefox containers.",
+  "browser_specific_settings": { "gecko": { "id": "wired-containers@local.invalid", "strict_min_version": "109.0" } },
+  "permissions": ["contextualIdentities", "cookies", "http://127.0.0.1/*"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [{ "matches": ["http://127.0.0.1/*"], "js": ["bridge.js"], "all_frames": true }]
+}

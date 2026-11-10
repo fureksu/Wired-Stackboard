@@ -3,6 +3,9 @@ export interface Bookmark {
   title: string
   url: string
   parentStackId: string
+  openInNewTab?: boolean
+  containerId?: string
+  faviconUrl?: string
   /** ms since epoch, straight from chrome.bookmarks. Drives the "new" accent. */
   dateAdded?: number
   /** Added together with other links in its stack (an import, a pack, an undo): no accent. */
@@ -39,7 +42,7 @@ export interface BookmarkBackup {
     name: string
     stacks: Array<{
       name: string
-      bookmarks: Array<{ title: string; url: string }>
+      bookmarks: Array<{ title: string; url: string; openInNewTab?: boolean; containerId?: string; faviconUrl?: string }>
     }>
   }>
 }

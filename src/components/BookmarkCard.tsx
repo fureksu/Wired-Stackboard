@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { MoreVertical, Pencil, Trash2 } from 'lucide-react'
@@ -10,6 +11,8 @@ import { openHere } from '../lib/tabs'
 import { glow } from '../lib/motion'
 import { useStackableStore } from '../store/useStackableStore'
 import { BookmarkIcon } from './BookmarkIcon'
+import { openInContainer } from '../lib/containers'
+import { ContainerBadge } from './ContainerBadge'
 import { useDisplayMode } from '../store/useDisplayMode'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -30,6 +33,41 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
   const isOpen = useStackableStore((s) => findOpenTab(s.openTabs, bookmark.url) !== null)
   const flashSeq = useStackableStore((s) => (s.flash?.id === bookmark.id ? s.flash.seq : 0))
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 })
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = () => setMenuOpen(false)
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!menuRef.current?.contains(target) && !menuButtonRef.current?.contains(target)) close()
+    }
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [menuOpen])
+
+  const toggleMenu = () => {
+    if (!menuOpen && menuButtonRef.current) {
+      const rect = menuButtonRef.current.getBoundingClientRect()
+      const width = 128, height = 70, margin = 8
+      const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin))
+      const top = rect.bottom + height + margin <= window.innerHeight
+        ? rect.bottom + 4 : Math.max(margin, rect.top - height - 4)
+      setMenuPosition({ left, top })
+    }
+    setMenuOpen((open) => !open)
+  }
   const nodeRef = useRef<HTMLDivElement | null>(null)
 
   // `attributes` (role="button", tabIndex=0) are deliberately not spread: the <a> below is
@@ -54,7 +92,12 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
   // Already open somewhere: a plain click switches to that tab. Modified clicks mean
   // "open another copy", so the browser keeps them.
   const onLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!isOpen || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (bookmark.containerId && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      void openInContainer(bookmark.url, bookmark.containerId).catch((err) => useStackableStore.getState().reportError('open in the selected container', err))
+      return
+    }
+    if (bookmark.openInNewTab || !isOpen || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     void openHere(bookmark.url, useStackableStore.getState().openTabs)
   }
@@ -67,6 +110,9 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
       title: bookmark.title,
       url: bookmark.url,
       stackId: bookmark.parentStackId,
+      openInNewTab: bookmark.openInNewTab,
+      containerId: bookmark.containerId,
+      faviconUrl: bookmark.faviconUrl,
     })
   }
 
@@ -78,7 +124,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
   const tooltip = [
     bookmark.title,
     bookmark.url,
-    isOpen ? 'Already open in a tab. Click to switch to it.' : null,
+    isOpen && !bookmark.openInNewTab ? 'Already open in a tab. Click to switch to it.' : null,
     isNew ? 'Added in the last day.' : null,
   ]
     .filter(Boolean)
@@ -108,6 +154,8 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
           the menu never navigates. */}
       <a
         href={bookmark.url}
+        target={bookmark.openInNewTab ? '_blank' : '_top'}
+        rel={bookmark.openInNewTab ? 'noopener noreferrer' : undefined}
         draggable={false}
         title={tooltip}
         onClick={onLinkClick}
@@ -116,7 +164,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         }`}
       >
         <span className={tile ? "relative flex shrink-0 items-center justify-center rounded-lg bg-well" : "relative shrink-0"} style={tile ? { width: tileSize * 7 / 12, height: tileSize * 7 / 12 } : undefined}>
-          <BookmarkIcon emoji={emoji} title={shown} url={bookmark.url} size={tile ? Math.round(tileSize / 3) : 16} />
+          <BookmarkIcon emoji={emoji} title={shown} url={bookmark.url} customUrl={bookmark.faviconUrl} size={tile ? Math.round(tileSize / 3) : 16} />
           {isOpen && (
             <span
               aria-hidden
@@ -126,6 +174,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         </span>
         {/* Middle truncation: the start gets the ellipsis, the last word or two stay. */}
         <span className={tile ? "flex w-full min-w-0 justify-center text-xs" : "flex min-w-0"}>
+          {bookmark.containerId && <ContainerBadge containerId={bookmark.containerId} />}
           <span className="truncate">{head}</span>
           {tail && <span className="shrink-0 whitespace-pre">{tail}</span>}
         </span>
@@ -140,7 +189,8 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         </kbd>
       )}
       <button
-        onClick={() => setMenuOpen((v) => !v)}
+        ref={menuButtonRef}
+        onClick={toggleMenu}
         className={`absolute ${tile ? 'right-1 top-1' : 'right-2.5 top-1/2 -translate-y-1/2'} rounded p-0.5 text-faint opacity-0 hover:bg-selected hover:text-fg focus-visible:opacity-100 group-hover/card:opacity-100 ${
           isDragging ? 'invisible' : ''
         }`}
@@ -149,9 +199,11 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         <MoreVertical className="h-4 w-4" />
       </button>
 
-      {menuOpen && (
+      {menuOpen && createPortal(
         <div
-          className="absolute right-1 top-9 z-30 w-32 overflow-hidden rounded-md border border-line bg-raised shadow-md compact:top-7"
+          ref={menuRef}
+          style={menuPosition}
+          className="fixed z-[100] w-32 overflow-hidden rounded-md border border-line bg-raised shadow-md"
           onMouseLeave={() => setMenuOpen(false)}
         >
           <button
@@ -168,7 +220,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
             <Trash2 className="h-3.5 w-3.5" />
             Delete
           </button>
-        </div>
+        </div>, document.body
       )}
     </div>
   )

@@ -6,3 +6,6 @@ dist/
 *.tsbuildinfo
 .DS_Store
 .vercel/
+
+# Exported personal bookmark backups
+stackboard-backup-*.json

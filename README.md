@@ -1,76 +1,53 @@
-# Stackboard
+# Wired
 
-Your Chrome bookmarks as a board on the new tab page. Spaces down the side, stacks of links across, and you can drag anything anywhere.
+Wired is a locally hosted browser start page built from [Stackboard](https://github.com/swole/stackboard). Organize links into spaces and stacks, and choose between a column layout and an icon grid. An optional Firefox companion can open individual bookmarks in selected containers.
 
-**[Get it free on the Chrome Web Store](https://chromewebstore.google.com/detail/bgcedhchngcopaefchpkbhioagknnpma?utm_source=github&utm_medium=readme&utm_campaign=oss)** &nbsp; Website and guides: **[getstackboard.com](https://getstackboard.com)**
+## Features
 
-![A Stackboard board in Catppuccin Mocha over a dusk wallpaper: a Work space with Daily, Design, Dashboards and Docs stacks](docs/mocha.png)
+- Organize, reorder, search, and edit bookmarks across spaces and stacks.
+- Switch between columns and a resizable icon grid.
+- Choose themes, colors, and a custom background.
+- Set a custom icon URL or open-in-new-tab preference for a bookmark.
+- Export and import JSON backups, including bookmark preferences.
+- Use the optional Firefox companion to open bookmarks in selected containers.
 
-## What it does
+## Run locally
 
-- **Themes:** Catppuccin (Latte and Mocha), Gruvbox (light and dark), Nord, Tokyo Night (Night and Day), Rosé Pine (main and Dawn), Dracula, and the cream default with a dark version, all in their official colors, plus a true black for OLED screens. Light, dark or follow your system, plus gradients or your own wallpaper with dim and blur. Compact density for big boards, and keys 1 to 9 switch spaces.
-- **First run:** copies your bookmarks bar and its folders into a board, one stack per folder. Your originals stay where they are. No bookmarks yet? Pick a starter pack.
-- **Drag everything:** spaces, stacks and links, within and across stacks.
-- **Undo every delete** with the toast or Ctrl+Z. Chrome has no trash for bookmarks, so this matters.
-- **Cards are real links:** Ctrl+click, middle-click and the right-click menu work the way your browser already does. A dot marks links that are already open, and clicking one jumps to that tab.
-- **Search every space** from the sidebar (press `/`).
-- **Stash this window** (Alt+Shift+S or the toolbar popup): saves every open tab as a stack, one per tab group, and can close them. Open the stack later and they come back as a tab group.
-- **Tab bankruptcy** (toolbar popup, under Stash this window): stashes every tab in every window, closes them all and gives you a certificate you can save as an image.
-- **Save selected tabs:** Ctrl or Shift+click a few tabs in the tab strip, open the toolbar popup, and one tap on a stack saves them all.
-- **Nothing fails silently:** if a bookmark write fails, a message says what went wrong.
-
-## Where your data lives
-
-Everything is plain Chrome bookmarks under **Other bookmarks → Stackboard** (space folders, then stack folders, then bookmarks). So it syncs through Chrome sync, works offline, and if you uninstall the extension your bookmarks stay put.
-
-Coming from another tool? See [Stackboard as a OneTab alternative](https://getstackboard.com/onetab-alternative) or [as a Toby alternative](https://getstackboard.com/toby-alternative), and the [Catppuccin, Gruvbox and Nord themes](https://getstackboard.com/themes).
-
-No account, no server, no analytics. A few preferences (last space opened, your theme, whether you've answered the one-time rating ask) stay in local storage on your device, and a wallpaper you pick stays in the browser's local database on that device. [Privacy policy](https://stackboard.vercel.app/privacy)
-
-## Free bookmark tools
-
-Moving tabs out of another app, or cleaning up the bookmarks you already have? These run in your browser at [getstackboard.com/tools](https://getstackboard.com/tools), and your files never leave your computer:
-
-- [OneTab export to bookmarks](https://getstackboard.com/tools/onetab-to-bookmarks): paste OneTab's export and get a bookmarks file, a CSV or a Stackboard backup.
-- [Bookmarks to CSV or Excel](https://getstackboard.com/tools/bookmarks-to-csv): folder, title, URL and date added for every bookmark.
-- [Duplicate bookmark finder](https://getstackboard.com/tools/duplicate-bookmark-finder): find pages you saved twice and download a clean file.
-
-## Permissions
-
-| Permission | Why |
-|---|---|
-| `bookmarks` | Read and write the Stackboard folder; read your other folders only when you choose to copy them in |
-| `tabs`, `tabGroups` | The "already open" dot, saving the current tab, stashing a window and reopening it as a group |
-| `storage` | A few local flags (first-run hints) and your appearance settings |
-| `favicon` | Site icons from Chrome's own favicon cache |
-
-## Build it yourself
+Install Node.js and Python 3. From the repository directory, run:
 
 ```bash
 npm install
 npm run build
+python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 ```
 
-Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `dist` folder. `npm run dev` gives you hot reload while you work.
+Open [http://127.0.0.1:8765/newtab.html](http://127.0.0.1:8765/newtab.html). Keep the server running while using Wired. To use it as a Firefox new-tab page, configure a compatible new-tab extension to open that address.
 
-## Tests
+## Storage and backups
 
-- **Unit** (pure logic: titles, icons, import and stash planning, the rating rule, and contrast checks for every palette):
+Wired stores bookmarks and preferences in the browser's local storage for the local server address. Each browser and profile has separate storage; data does not sync automatically. Use **Settings → Export JSON** to save a backup and **Import JSON** to restore or copy it. Clearing the site's browser data can remove your board.
 
-  ```bash
-  npx esbuild tests/unit.test.ts --bundle --platform=node --format=esm --loader:.css=text --outfile=unit.mjs && node unit.mjs
-  ```
+Site icons for public websites may be requested from Google's favicon service. Local network favicons are requested from the local site. Custom icon URLs are loaded from their specified hosts.
 
-- **End to end** in a real browser: Chrome for Testing plus puppeteer-core, because branded Chrome ignores `--load-extension` since Chrome 137. Setup and run instructions are in the header of [tests/e2e.mjs](tests/e2e.mjs).
+## Firefox containers
 
-## Stack
+The optional [Firefox container companion](firefox-container-companion/README.md) is included in this repository. It requires access to Firefox containers and cookies. After loading the companion, edit a bookmark to select its container.
 
-Manifest V3, React 18, TypeScript, Vite with the crxjs plugin, Tailwind 4, Zustand and dnd-kit. Built with Claude Code.
+Standard Firefox requires Mozilla signing for permanent extension installation. The included companion can be loaded temporarily for testing and must then be reloaded after Firefox restarts. Container identifiers can differ between Firefox profiles, so reselect them after transferring a backup.
 
-## Thanks
+## Development
 
-[tokyo51](https://github.com/tokyo51) tracked down why Stackboard froze in Brave (a background tab holding the root-folder lock forever, with failed writes showing nothing) and sent the fix that shipped in 0.5.2.
+Run `npm run dev` for the development server. To check the build and standalone storage:
 
-## License
+```bash
+npm run build
+node tests/bookmark-new-tab.test.mjs
+node tests/container-companion.test.mjs
+node tests/container-manifest.test.mjs
+```
 
-[MIT](LICENSE)
+The original Chrome extension's end-to-end tests do not target this standalone build.
+
+## Credits and license
+
+Wired is based on [Stackboard](https://github.com/swole/stackboard) by swole. The Love Letter Typewriter font is by [AKIRA-MIYAKE](https://github.com/AKIRA-MIYAKE/LoveLetterTypewriterTTL); its license is included alongside the font. The project is distributed under the [MIT License](LICENSE).

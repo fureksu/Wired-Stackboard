@@ -52,6 +52,9 @@ export function ModalHost() {
           bookmarkId={modal.id}
           initialTitle={modal.title}
           initialUrl={modal.url}
+          initialOpenInNewTab={modal.openInNewTab}
+          initialContainerId={modal.containerId}
+          initialFaviconUrl={modal.faviconUrl}
         />
       )
     case 'confirm-delete':
