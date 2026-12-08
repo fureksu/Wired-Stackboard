@@ -1,6 +1,8 @@
 # Wired
 
-Wired is a locally hosted browser start page built from [Stackboard](https://github.com/swole/stackboard). Organize links into spaces and stacks, and choose between a column layout and an icon grid. An optional Firefox companion can open individual bookmarks in selected containers.
+Wired began as a way to use [Stackboard](https://github.com/swole/stackboard) as a locally hosted start page in Mozilla Firefox, with a tile layout inspired by Firefox's own start page. It keeps Stackboard's spaces and stacks for organizing links while offering a resizable icon grid alongside the original column layout.
+
+Wired also adds Firefox-specific features: an optional companion extension opens individual bookmarks in selected Firefox containers, and shows their container colors and icons on the board.
 
 ## Features
 
