@@ -16,7 +16,7 @@ export function StackMoveModal({ stackId, title, currentSpaceId }: Props) {
   const tree = useStackableStore((s) => s.tree)
   const [movingTo, setMovingTo] = useState<string | null>(null)
 
-  const targets = (tree?.spaces ?? []).filter((s) => s.id !== currentSpaceId)
+  const targets = (tree?.spaces ?? []).filter((s) => s.id !== currentSpaceId && !s.hidden)
 
   const onMove = async (spaceId: string) => {
     setMovingTo(spaceId)

@@ -21,6 +21,7 @@ import { glow } from '../lib/motion'
 import { topHit } from '../lib/search'
 import { openInContainer } from '../lib/containers'
 import { openHere, openInNewTab } from '../lib/tabs'
+import { ensureHiddenSpace } from '../lib/bookmarks'
 import { spaceIndexForKey, typingInField } from '../lib/shortcuts'
 import { useDisplayMode } from '../store/useDisplayMode'
 
@@ -201,12 +202,48 @@ export function Sidebar() {
   const searchRef = useRef<HTMLInputElement | null>(null)
   const [focusSearch, setFocusSearch] = useState(false)
 
-  const spaces = tree?.spaces ?? []
+  const spaces = tree?.spaces.filter((space) => !space.hidden) ?? []
   // "/" from anywhere on the page jumps to search (expanding the sidebar if needed); 1-9 jump
   // to that space (0.5.0). Neither fires while typing in a field or with a dialog open.
   useEffect(() => {
+    let pendingSix: ReturnType<typeof setTimeout> | undefined
+    let openingHidden = false
+    const selectIndex = (index: number) => {
+      const state = useStackableStore.getState()
+      if (typingInField() || state.modal.kind !== 'none') return
+      const target = state.tree?.spaces.filter((space) => !space.hidden)[index]
+      if (!target) return
+      state.setSearch('')
+      state.selectSpace(target.id)
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || typingInField()) return
+      if (e.ctrlKey || e.metaKey || e.altKey || typingInField() || useStackableStore.getState().modal.kind !== 'none') {
+        clearTimeout(pendingSix)
+        pendingSix = undefined
+        return
+      }
+      if (pendingSix) {
+        clearTimeout(pendingSix)
+        pendingSix = undefined
+        if (e.key === '9') {
+          e.preventDefault()
+          if (openingHidden || !useStackableStore.getState().tree) return
+          openingHidden = true
+          void (async () => {
+            try {
+              const id = await ensureHiddenSpace()
+              const state = useStackableStore.getState()
+              await state.refresh()
+              state.setSearch('')
+              state.selectSpace(id)
+            } catch (error) {
+              useStackableStore.getState().reportError('open the hidden space', error)
+            } finally { openingHidden = false }
+          })()
+          return
+        }
+        selectIndex(5)
+      }
       if (e.key === '/') {
         e.preventDefault()
         if (collapsed) toggle()
@@ -215,15 +252,13 @@ export function Sidebar() {
       }
       const index = spaceIndexForKey(e.key)
       if (index === null) return
-      const state = useStackableStore.getState()
-      const target = state.tree?.spaces[index]
-      if (!target || state.modal.kind !== 'none') return
       e.preventDefault()
-      state.setSearch('')
-      state.selectSpace(target.id)
+      if (e.key === '6') {
+        pendingSix = setTimeout(() => { pendingSix = undefined; selectIndex(5) }, 800)
+      } else selectIndex(index)
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => { clearTimeout(pendingSix); window.removeEventListener('keydown', onKey) }
   }, [collapsed, toggle])
 
   useEffect(() => {

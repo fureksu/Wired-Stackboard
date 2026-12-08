@@ -23,6 +23,7 @@ export function searchTree(tree: StackableTree, query: string): SearchGroup[] {
 
   const groups: SearchGroup[] = []
   for (const space of tree.spaces) {
+    if (space.hidden) continue
     for (const stack of space.stacks) {
       const where = `${space.name} ${stack.title}`.toLowerCase()
       const scored: Array<{ bookmark: Bookmark; score: number }> = []

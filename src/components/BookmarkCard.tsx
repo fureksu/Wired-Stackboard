@@ -11,8 +11,8 @@ import { openHere } from '../lib/tabs'
 import { glow } from '../lib/motion'
 import { useStackableStore } from '../store/useStackableStore'
 import { BookmarkIcon } from './BookmarkIcon'
-import { openInContainer } from '../lib/containers'
-import { ContainerBadge } from './ContainerBadge'
+import { openInContainer, PRIVATE_WINDOW } from '../lib/containers'
+import { ContainerBadge, containerColor, useContainer } from './ContainerBadge'
 import { useDisplayMode } from '../store/useDisplayMode'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -27,6 +27,8 @@ interface Props {
 }
 
 export function BookmarkCard({ bookmark, sortable = true, top = false, tile = false }: Props) {
+  const container = useContainer(bookmark.containerId)
+  const frameColor = containerColor(container)
   const tileSize = useDisplayMode((s) => s.size)
   const openModal = useStackableStore((s) => s.openModal)
   const removeWithUndo = useStackableStore((s) => s.removeWithUndo)
@@ -92,7 +94,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
   // Already open somewhere: a plain click switches to that tab. Modified clicks mean
   // "open another copy", so the browser keeps them.
   const onLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (bookmark.containerId && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    if (bookmark.containerId && e.button === 0 && (bookmark.containerId === PRIVATE_WINDOW || (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey))) {
       e.preventDefault()
       void openInContainer(bookmark.url, bookmark.containerId).catch((err) => useStackableStore.getState().reportError('open in the selected container', err))
       return
@@ -138,7 +140,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         nodeRef.current = el
         setNodeRef(el)
       }}
-      style={{ transform: CSS.Translate.toString(transform), transition, ...(tile ? { width: tileSize } : {}) }}
+      style={{ transform: CSS.Translate.toString(transform), transition, ...(tile ? { width: tileSize } : {}), ...(!tile && frameColor && !isDragging ? { borderColor: frameColor } : {}) }}
       {...(sortable ? listeners : {})}
       data-drop-slot={isDragging ? '' : undefined}
       className={`group/card relative rounded-lg border text-sm text-fg compact:text-[13px] ${tile ? 'shrink-0 text-center' : ''} ${grab} ${
@@ -159,11 +161,13 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         draggable={false}
         title={tooltip}
         onClick={onLinkClick}
+        onAuxClick={bookmark.containerId === PRIVATE_WINDOW ? (event) => { if (event.button === 1) { event.preventDefault(); void openInContainer(bookmark.url, PRIVATE_WINDOW).catch((err) => useStackableStore.getState().reportError('open a private window', err)) } } : undefined}
+        onContextMenu={bookmark.containerId === PRIVATE_WINDOW ? (event) => event.preventDefault() : undefined}
         className={`${tile ? 'flex flex-col items-center gap-1.5 rounded-lg px-2 py-2' : 'flex items-center gap-2 rounded-lg py-2 pl-2.5 pr-9.5'} ${grab} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus compact:py-1 ${
           isDragging ? 'invisible' : ''
         }`}
       >
-        <span className={tile ? "relative flex shrink-0 items-center justify-center rounded-lg bg-well" : "relative shrink-0"} style={tile ? { width: tileSize * 7 / 12, height: tileSize * 7 / 12 } : undefined}>
+        <span className={tile ? "relative flex shrink-0 items-center justify-center rounded-lg bg-well" : "relative shrink-0"} style={tile ? { width: tileSize * 7 / 12, height: tileSize * 7 / 12, ...(frameColor && !isDragging ? { outline: `2px solid ${frameColor}`, outlineOffset: '-2px' } : {}) } : undefined}>
           <BookmarkIcon emoji={emoji} title={shown} url={bookmark.url} customUrl={bookmark.faviconUrl} size={tile ? Math.round(tileSize / 3) : 16} />
           {isOpen && (
             <span
@@ -174,7 +178,7 @@ export function BookmarkCard({ bookmark, sortable = true, top = false, tile = fa
         </span>
         {/* Middle truncation: the start gets the ellipsis, the last word or two stay. */}
         <span className={tile ? "flex w-full min-w-0 justify-center text-xs" : "flex min-w-0"}>
-          {bookmark.containerId && <ContainerBadge containerId={bookmark.containerId} />}
+          {container && <ContainerBadge container={container} />}
           <span className="truncate">{head}</span>
           {tail && <span className="shrink-0 whitespace-pre">{tail}</span>}
         </span>

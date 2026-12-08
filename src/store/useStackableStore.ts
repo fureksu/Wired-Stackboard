@@ -110,13 +110,14 @@ export const useStackableStore = create<StackableState>((set, get) => ({
       set({ loading: true, error: null })
       const tree = await readTree()
       const has = (id: string | null) => !!id && tree.spaces.some((s) => s.id === id)
+      const hasVisible = (id: string | null) => !!id && tree.spaces.some((s) => s.id === id && !s.hidden)
       const current = get().selectedSpaceId
       const remembered = prefs.lastSpaceId()
       const next = has(current)
         ? current
-        : has(remembered)
+        : hasVisible(remembered)
           ? remembered
-          : (tree.spaces[0]?.id ?? null)
+          : (tree.spaces.find((s) => !s.hidden)?.id ?? null)
       set({ tree, selectedSpaceId: next, loading: false })
     } catch (err) {
       console.error('Failed to load Stackboard tree', err)
@@ -125,7 +126,7 @@ export const useStackableStore = create<StackableState>((set, get) => ({
   },
 
   selectSpace: (id) => {
-    prefs.setLastSpaceId(id)
+    if (!get().tree?.spaces.find((s) => s.id === id)?.hidden) prefs.setLastSpaceId(id)
     set({ selectedSpaceId: id })
   },
   setSearch: (q) => set({ search: q }),

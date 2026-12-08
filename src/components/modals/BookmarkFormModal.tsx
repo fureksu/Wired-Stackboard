@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listContainers, type Container } from '../../lib/containers'
+import { listContainers, PRIVATE_WINDOW, type Container } from '../../lib/containers'
 import { Modal, PrimaryButton, SecondaryButton, TextInput, Label } from './Modal'
 import { createBookmark, updateBookmark } from '../../lib/bookmarks'
 import { useStackableStore } from '../../store/useStackableStore'
@@ -45,6 +45,7 @@ export function BookmarkFormModal({
   const close = useStackableStore((s) => s.closeModal)
   const refresh = useStackableStore((s) => s.refresh)
   const reportError = useStackableStore((s) => s.reportError)
+  const inHiddenSpace = useStackableStore((s) => !!s.tree?.spaces.some((space) => space.hidden && space.stacks.some((stack) => stack.id === stackId)))
 
   const [title, setTitle] = useState(initialTitle)
   const [url, setUrl] = useState(initialUrl)
@@ -54,7 +55,7 @@ export function BookmarkFormModal({
   const [submitting, setSubmitting] = useState(false)
   const [containerId, setContainerId] = useState(initialContainerId)
   const [containers, setContainers] = useState<Container[] | null>(null)
-  useEffect(() => { let live = true; if (mode === 'edit') listContainers().then((value) => { if (live) setContainers(value) }).catch(() => {}); return () => { live = false } }, [mode])
+  useEffect(() => { let live = true; if (mode === 'edit' || inHiddenSpace) listContainers().then((value) => { if (live) setContainers(value) }).catch(() => {}); return () => { live = false } }, [mode, inHiddenSpace])
 
   const onUrlBlur = () => {
     if (!title.trim() && url.trim()) {
@@ -81,7 +82,7 @@ export function BookmarkFormModal({
     setSubmitting(true)
     try {
       if (mode === 'add') {
-        await createBookmark(stackId, t, u, icon)
+        await createBookmark(stackId, t, u, icon, containerId)
       } else if (bookmarkId) {
         await updateBookmark(bookmarkId, t, u, openInNewTab, containerId, icon)
       }
@@ -132,14 +133,16 @@ export function BookmarkFormModal({
           <p className="mt-1 text-xs text-muted">Leave blank to use the automatic icon. A relative image path is resolved against the bookmark URL.</p>
           {iconError && <p role="alert" className="mt-1 text-xs text-danger">{iconError}</p>}
         </div>
-        {mode === 'edit' && (
+        {(mode === 'edit' || inHiddenSpace) && (
           <div>
             <label htmlFor="bookmark-container" className="mb-1 block text-sm text-fg">Firefox container</label>
             <select id="bookmark-container" value={containerId} onChange={(e) => setContainerId(e.target.value)} className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-fg">
               <option value="">No specific container</option>
-              {containerId && !containers?.some((c) => c.id === containerId) && <option value={containerId}>Saved container (unavailable)</option>}
+              {(inHiddenSpace || containerId === PRIVATE_WINDOW) && <option value={PRIVATE_WINDOW}>Private</option>}
+              {containerId && containerId !== PRIVATE_WINDOW && !containers?.some((c) => c.id === containerId) && <option value={containerId}>Saved container (unavailable)</option>}
               {containers?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            {containerId === PRIVATE_WINDOW && <p className="mt-1 text-xs text-muted">Opens in a private window. Requires companion version 1.1 and permission to run in private windows.</p>}
             {containers === null && <p className="mt-1 text-xs text-muted">Install the Firefox container companion to choose containers.</p>}
             {containers && containers.length === 0 && <p className="mt-1 text-xs text-muted">No Firefox containers found.</p>}
           </div>

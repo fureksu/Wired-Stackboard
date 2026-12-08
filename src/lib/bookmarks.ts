@@ -20,7 +20,7 @@ export const IS_EXTENSION =
   typeof chrome !== 'undefined' &&
   !!(chrome as { bookmarks?: unknown }).bookmarks
 
-type Node = chrome.bookmarks.BookmarkTreeNode & { folderType?: string; syncing?: boolean; openInNewTab?: boolean; containerId?: string; faviconUrl?: string }
+type Node = chrome.bookmarks.BookmarkTreeNode & { folderType?: string; syncing?: boolean; openInNewTab?: boolean; containerId?: string; faviconUrl?: string; hidden?: boolean }
 
 function isFolder(n: Node): boolean {
   return !n.url
@@ -198,6 +198,7 @@ export async function readTree(): Promise<StackableTree> {
       return {
         id: spaceNode.id,
         rawTitle: spaceNode.title,
+        hidden: (spaceNode as Node).hidden === true,
         name: parsed.name,
         emoji: parsed.emoji,
         stacks,
@@ -217,6 +218,19 @@ export async function createSpace(name: string, emoji: string): Promise<string> 
     title: buildSpaceTitle(emoji, name),
   })
   return node.id
+}
+
+/** Find or create the single shortcut-only space. The lock prevents duplicate creation across tabs. */
+export async function ensureHiddenSpace(): Promise<string> {
+  const rootId = await ensureRoot()
+  const findOrCreate = async () => {
+    const nodes = await chrome.bookmarks.getChildren(rootId) as Node[]
+    const existing = nodes.find((node) => !node.url && node.hidden === true)
+    if (existing) return existing.id
+    const details = { parentId: rootId, title: buildSpaceTitle('🔒', 'Hidden space'), hidden: true }
+    return (await chrome.bookmarks.create(details)).id
+  }
+  return navigator.locks ? navigator.locks.request('wired-hidden-space', findOrCreate) : findOrCreate()
 }
 
 export async function renameSpace(id: string, name: string, emoji: string): Promise<void> {
@@ -269,9 +283,10 @@ export async function createBookmark(
   title: string,
   url: string,
   faviconUrl = '',
+  containerId = '',
 ): Promise<string> {
   if (!IS_EXTENSION) return 'demo-noop'
-  const details = { parentId: stackId, title, url, faviconUrl }
+  const details = { parentId: stackId, title, url, faviconUrl, containerId }
   const node = await chrome.bookmarks.create(details)
   return node.id
 }
@@ -315,6 +330,7 @@ export interface NodeSnapshot {
   openInNewTab?: boolean
   containerId?: string
   faviconUrl?: string
+  hidden?: boolean
   children?: NodeSnapshot[]
 }
 
@@ -327,6 +343,7 @@ function toSnapshot(n: Node): NodeSnapshot {
     openInNewTab: n.openInNewTab,
     containerId: n.containerId,
     faviconUrl: n.faviconUrl,
+    hidden: n.hidden,
     children: n.url
       ? undefined
       : (n.children ?? [])
@@ -348,7 +365,8 @@ async function createFromSnapshot(
   parentId: string,
   index?: number,
 ): Promise<string> {
-  const node = await chrome.bookmarks.create({ parentId, index, title: s.title, url: s.url })
+  const details = { parentId, index, title: s.title, url: s.url, hidden: s.hidden }
+  const node = await chrome.bookmarks.create(details)
   if ((s.openInNewTab || s.containerId || s.faviconUrl) && s.url) await updateBookmark(node.id, s.title, s.url, !!s.openInNewTab, s.containerId, s.faviconUrl)
   for (const child of s.children ?? []) {
     await createFromSnapshot(child, node.id)
@@ -374,6 +392,7 @@ export async function exportBackup(): Promise<BookmarkBackup> {
     spaces: tree.spaces.map((s) => ({
       emoji: s.emoji,
       name: s.name,
+      ...(s.hidden ? { hidden: true } : {}),
       stacks: s.stacks.map((st) => ({
         name: st.title,
         bookmarks: st.bookmarks.map((b) => ({ title: b.title, url: b.url, ...(b.openInNewTab ? { openInNewTab: true } : {}), ...(b.containerId ? { containerId: b.containerId } : {}), ...(b.faviconUrl ? { faviconUrl: b.faviconUrl } : {}) })),
@@ -389,10 +408,10 @@ export async function importBackup(backup: BookmarkBackup): Promise<void> {
   }
   const rootId = await ensureRoot()
   for (const space of backup.spaces) {
-    const spaceNode = await chrome.bookmarks.create({
-      parentId: rootId,
-      title: buildSpaceTitle(space.emoji, space.name),
-    })
+    const details = { parentId: rootId, title: buildSpaceTitle(space.emoji, space.name), hidden: space.hidden === true }
+    // Merge imported hidden stacks into the existing hidden space so all remain reachable.
+    const existing = space.hidden ? (await chrome.bookmarks.getChildren(rootId) as Node[]).find((node) => !node.url && node.hidden) : undefined
+    const spaceNode = existing ?? await chrome.bookmarks.create(details)
     for (const stack of space.stacks) {
       const stackNode = await chrome.bookmarks.create({
         parentId: spaceNode.id,

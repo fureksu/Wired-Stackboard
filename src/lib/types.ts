@@ -22,6 +22,7 @@ export interface Stack {
 export interface Space {
   id: string
   rawTitle: string
+  hidden?: boolean
   name: string
   emoji: string
   stacks: Stack[]
@@ -40,6 +41,7 @@ export interface BookmarkBackup {
   spaces: Array<{
     emoji: string
     name: string
+    hidden?: boolean
     stacks: Array<{
       name: string
       bookmarks: Array<{ title: string; url: string; openInNewTab?: boolean; containerId?: string; faviconUrl?: string }>

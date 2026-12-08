@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Modal, PrimaryButton, SecondaryButton } from './Modal'
-import { Download, Package, Upload } from 'lucide-react'
+import { Download, ExternalLink, Package, Upload } from 'lucide-react'
 import { exportBackup, importBackup } from '../../lib/bookmarks'
 import { downloadJson, pickJsonFile } from '../../lib/tabs'
 import type { BookmarkBackup } from '../../lib/types'
@@ -52,6 +52,20 @@ export function SettingsModal() {
       footer={<SecondaryButton onClick={close}>Close</SecondaryButton>}
     >
       <div className="flex flex-col gap-5">
+        <section>
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Firefox containers</h3>
+          <p className="mb-2 text-xs text-muted">Open bookmarks in your chosen Firefox container with the companion extension.</p>
+          <a
+            href="https://addons.mozilla.org/en-GB/firefox/addon/wired-container-companion/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-card px-3 py-1.5 text-sm text-fg hover:border-line-strong hover:bg-hover"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Wired Container Companion
+          </a>
+        </section>
+
         <AppearanceSettings />
 
         <section>
@@ -91,6 +105,7 @@ export function SettingsModal() {
             </SecondaryButton>
           </div>
         </section>
+
 
         <KeysSection />
 

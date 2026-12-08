@@ -17,7 +17,7 @@
     async get(id) { return [node(load(),id)]; },
     async getSubTree(id) { return [node(load(),id)]; },
     async getChildren(id) { return node(load(),id).children || []; },
-    async create(info) { const root=load(), p=node(root,info.parentId); if(!p.children) throw Error('Not a folder'); const n={id:crypto.randomUUID(),parentId:p.id,title:info.title || '',dateAdded:Date.now(),...(info.url ? {url:info.url, ...(info.faviconUrl ? {faviconUrl:info.faviconUrl} : {})} : {children:[]})}; p.children.splice(info.index ?? p.children.length,0,n); reindex(p); save(root,'onCreated'); return n; },
+    async create(info) { const root=load(), p=node(root,info.parentId); if(!p.children) throw Error('Not a folder'); const n={id:crypto.randomUUID(),parentId:p.id,title:info.title || '',dateAdded:Date.now(),...(info.url ? {url:info.url, ...(info.faviconUrl ? {faviconUrl:info.faviconUrl} : {}), ...(info.containerId ? {containerId:info.containerId} : {})} : {children:[], ...(info.hidden ? {hidden:true} : {})})}; p.children.splice(info.index ?? p.children.length,0,n); reindex(p); save(root,'onCreated'); return n; },
     async update(id,info) { const root=load(), n=node(root,id); Object.assign(n,info); save(root,'onChanged'); return n; },
     async move(id,info) { const root=load(), n=node(root,id), old=node(root,n.parentId), p=node(root,info.parentId || n.parentId); old.children.splice(old.children.indexOf(n),1); reindex(old); p.children.splice(info.index ?? p.children.length,0,n); reindex(p); save(root,'onMoved'); return n; },
     async removeTree(id) { const root=load(), n=node(root,id), p=node(root,n.parentId); p.children.splice(p.children.indexOf(n),1); reindex(p); save(root,'onRemoved'); },

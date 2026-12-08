@@ -239,7 +239,7 @@ export default function App() {
 
   const searching = search.trim().length > 0
   // An empty board gets the welcome screen, which stays up while it fills the board.
-  const welcoming = !!tree && !searching && (tree.spaces.length === 0 || onboarding)
+  const welcoming = !!tree && !searching && ((!activeSpace && !tree.spaces.some((s) => !s.hidden)) || onboarding)
 
   return (
     <DndContext

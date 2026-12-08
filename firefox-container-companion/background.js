@@ -5,9 +5,14 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     const identities = await browser.contextualIdentities.query({})
     return identities.map(({ cookieStoreId, name, color, icon }) => ({ id: cookieStoreId, name, color, icon }))
   }
-  if (message?.type === 'open') {
+  if (message?.type === 'open' || message?.type === 'open-private') {
     const target = new URL(message.url)
-    if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Only HTTP and HTTPS links can open in a container')
+    if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Only HTTP and HTTPS links can be opened')
+    if (message.type === 'open-private') {
+      if (!await browser.extension.isAllowedIncognitoAccess()) throw new Error('Allow Wired Container Companion to run in private windows in Firefox add-on settings')
+      await browser.windows.create({ url: target.href, incognito: true, focused: message.active !== false })
+      return true
+    }
     if (typeof message.containerId !== 'string' || !await browser.contextualIdentities.get(message.containerId)) throw new Error('The selected container no longer exists')
     await browser.tabs.create({ url: target.href, cookieStoreId: message.containerId, active: message.active !== false })
     return true
