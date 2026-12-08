@@ -4,6 +4,28 @@ Wired began as a way to use [Stackboard](https://github.com/swole/stackboard) as
 
 Wired also adds Firefox-specific features: an optional companion extension opens individual bookmarks in selected Firefox containers, and shows their container colors and icons on the board.
 
+## Screenshots
+
+### Tile view
+
+![Wired tile view with sample bookmarks and container indicators](docs/screenshots/tile-view.png)
+
+Arrange bookmarks in horizontal rows of tiles, adjust their size with the sidebar slider, and scroll longer rows. Colored frames and icons show assigned Firefox containers.
+
+### Column view
+
+![Wired column view with sample bookmarks](docs/screenshots/column-view.png)
+
+Organize bookmarks in vertical stacks and switch between column and tile views from the sidebar.
+
+### Bookmark settings
+
+![Bookmark editing options](docs/screenshots/bookmark-settings.png)
+
+Choose a custom icon, select a Firefox container, or set a bookmark to always open in a new tab.
+
+These screenshots use sample bookmarks and simulated container details.
+
 ## Features
 
 - Organize, reorder, search, and edit bookmarks across spaces and stacks.
